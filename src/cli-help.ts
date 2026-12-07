@@ -140,11 +140,15 @@ const ENV_HELP: HelpRow[] = [
   },
   {
     flags: 'FS_SNAPSHOT_DIR',
-    desc: 'Durable snapshot/bundle job scratch directory (separate from source roots)',
+    desc: 'Durable snapshot/bundle/hash job scratch directory (separate from source roots)',
   },
   {
     flags: 'FS_SNAPSHOT_*',
     desc: 'Snapshot plus shared ZIP/delivery/job/scratch/TTL limits; see README',
+  },
+  {
+    flags: 'FS_HASH_*',
+    desc: 'Hash input, read-byte, time, tree-spool, delivery and concurrency limits',
   },
   {
     flags: 'FS_BUNDLE_*',

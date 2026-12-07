@@ -511,7 +511,7 @@ describe('snapshot tree-depth-v1', () => {
       await pair.close();
       const off = new ArtifactJobManager({ ...f.config, maxTreeRawPartBytes: 330 });
       pair = await pairsFor({ ...f, manager: off });
-      assert.equal((await pair.stable.client.listTools()).tools.length, 13);
+      assert.equal((await pair.stable.client.listTools()).tools.length, 15);
       for (const job of [stableDone, freshDone]) {
         const status = await pair.stable.client.callTool({
           name: 'job_status',
@@ -947,12 +947,12 @@ describe('snapshot tree-depth-v1', () => {
             const pair = await pairFor(f, readOnly);
             try {
               const { tools } = await pair.client.listTools();
-              assert.equal(tools.length, readOnly ? 13 : 19);
+              assert.equal(tools.length, readOnly ? 15 : 21);
               assert.equal(tools.filter((tool) => tool.name === 'snapshot').length, 1);
               assert(!tools.some((tool) => tool.name === 'snapshot_tree'));
               const size = JSON.stringify(tools).length;
               t.diagnostic(format + ' readOnly=' + String(readOnly) + ' chars=' + String(size));
-              assert(size <= (readOnly ? 17_100 : 27_200));
+              assert(size <= (readOnly ? 20_100 : 30_200));
               const tool = required(tools.find((tool) => tool.name === 'snapshot'));
               assert.match(
                 tool.description ?? '',

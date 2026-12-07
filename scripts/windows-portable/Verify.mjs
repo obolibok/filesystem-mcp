@@ -95,7 +95,7 @@ assert.deepEqual(
   result.roots.sort(),
   (await Promise.all([realpath(rootA), realpath(rootB)])).sort(),
 );
-assert.equal(result.tools.length, 13);
+assert.equal(result.tools.length, 15);
 reports.push('multiple-roots-and-inherited-FS-isolation: PASS');
 const client = new Client(
   { name: 'portable-acceptance', version: '1.0.0' },
@@ -137,9 +137,9 @@ function unzipSingle(zip) {
 }
 try {
   await client.connect(transport);
-  for (const name of ['bundle', 'snapshot']) {
+  for (const name of ['bundle', 'snapshot', 'hash_files', 'hash_tree']) {
     const args = { path: rootA, idempotencyKey: name + '-portable-acceptance' };
-    if (name === 'bundle') args.files = [{ relativePath: 'sample.txt' }];
+    if (name === 'bundle' || name === 'hash_files') args.files = [{ relativePath: 'sample.txt' }];
     const submission = await call(name, args);
     const submitted = submission.structuredContent ?? submission._meta;
     const deadline = Date.now() + 15000;
@@ -160,6 +160,30 @@ try {
     assert.equal(manifest.parts.length, 1);
     const part = manifest.parts[0];
     const zip = bytes(await call('get_artifact', { artifactId: part.artifactId }));
+    if (name.startsWith('hash_')) {
+      assert.equal(manifest.schema, 'filesystem-mcp.hash-manifest');
+      assert.equal(zip.length, part.size_bytes);
+      assert.equal(createHash('sha256').update(zip).digest('hex'), part.transport_sha256);
+      const rows = zip
+        .toString('utf8')
+        .trimEnd()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+      assert.equal(rows.length, name === 'hash_tree' ? 2 : 1);
+      const source = Buffer.from('synthetic A');
+      assert.equal(
+        rows.find((row) => row.relativePath === 'sample.txt').hash,
+        createHash('sha256').update(source).digest('hex'),
+      );
+      assert.equal(manifest.counters.bytes_read, source.length);
+      if (name === 'hash_tree') {
+        assert.equal(manifest.root.coverage, 'full');
+        assert.equal(manifest.root.format_id, 'filemcp-tree-sha256-v1');
+        assert.match(manifest.root.tree_hash, /^[0-9a-f]{64}$/u);
+      }
+      reports.push(name + '-manifest-JSONL-checksum-and-original-hash: PASS');
+      continue;
+    }
     assert.equal(zip.length, part.zipBytes);
     assert.equal(createHash('sha256').update(zip).digest('hex'), part.sha256);
     const unpacked = unzipSingle(zip);
@@ -236,7 +260,7 @@ for (const phase of ['initial', 'changed', 'format-switch']) {
     try {
       await capClient.connect(capTransport);
       const tools = (await capClient.listTools()).tools;
-      assert.equal(tools.length, 13);
+      assert.equal(tools.length, 15);
       assert(!tools.some((tool) => tool.name === 'snapshot_tree'));
       for (const name of phase === 'format-switch' ? ['stable', 'tree'] : [format]) {
         if (phase === 'format-switch') {
@@ -670,7 +694,7 @@ for (const phase of ['initial', 'restart']) {
     );
     const tools = (await httpClient.listTools()).tools;
     assert.deepEqual(tools.map((tool) => tool.name).sort(), httpEffective.tools.sort());
-    assert.equal(tools.length, 17);
+    assert.equal(tools.length, 19);
     const httpCall = async (name, args) => {
       const response = await httpClient.callTool({ name, arguments: args });
       assert(!response.isError, JSON.stringify(response));

@@ -16,6 +16,7 @@ import { EDIT } from './edit.js';
 import { FIND_FILES } from './find-files.js';
 import { GET_ARTIFACT } from './get-artifact.js';
 import { GET_FILE } from './get-file.js';
+import { HASH_FILES, HASH_TREE } from './hash.js';
 import { JOB_STATUS } from './job-status.js';
 import { LIST_ROOTS } from './list-roots.js';
 import { LIST } from './list.js';
@@ -47,6 +48,8 @@ export const ALL_TOOLS = [
   JOB_STATUS,
   CANCEL_JOB,
   GET_ARTIFACT,
+  HASH_FILES,
+  HASH_TREE,
 ] as const;
 
 /** Tools that mutate caller source files and are therefore hidden by --read-only. */
@@ -87,6 +90,8 @@ export {
   EXPORT_INDEX,
   FIND_FILES,
   GET_ARTIFACT,
+  HASH_FILES,
+  HASH_TREE,
   GET_FILE,
   JOB_STATUS,
   LIST,

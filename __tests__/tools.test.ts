@@ -2546,13 +2546,14 @@ describe('P0 Functional Tests - Tools (MCP Client)', () => {
   it('TOOL-SURFACE-002: tools/list stays within the session-start budget', async () => {
     // Task 011 separates collect/page limits and documents actual traversal
     // depth plus executable continuation. This adds ~1 KiB to both profiles.
-    const BUDGET_CHARS = 27_200;
-    const BUDGET_CHARS_READ_ONLY = 17_100;
+    // Task 029 publishes both hash tools and the shared hash counter shape.
+    const BUDGET_CHARS = 30_200;
+    const BUDGET_CHARS_READ_ONLY = 20_100;
 
     const full = await createTestClientPair([tmpDir]);
     try {
       const { tools } = await full.client.listTools();
-      assert.strictEqual(tools.length, 19, 'tool count changed; update the budget deliberately');
+      assert.strictEqual(tools.length, 21, 'tool count changed; update the budget deliberately');
       const size = JSON.stringify(tools).length;
       assert.ok(
         size <= BUDGET_CHARS,
@@ -2565,7 +2566,7 @@ describe('P0 Functional Tests - Tools (MCP Client)', () => {
     const ro = await createTestClientPair([tmpDir], { readOnly: true });
     try {
       const { tools } = await ro.client.listTools();
-      assert.strictEqual(tools.length, 13, 'tool count changed; update the budget deliberately');
+      assert.strictEqual(tools.length, 15, 'tool count changed; update the budget deliberately');
       const size = JSON.stringify(tools).length;
       assert.ok(
         size <= BUDGET_CHARS_READ_ONLY,

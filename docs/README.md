@@ -60,6 +60,7 @@
   host/volume provenance, CI, проверка поставки и контрольная сумма;
   [памятка проверки](../scripts/windows-portable/template/TEST-013.md);
   [пользовательский smoke/restart PASS](testing/013-live-2026-10-26.md).
+- [SHA-256 файлов и деревьев](reference/content-hashing.md): контракты, JSONL, канонический digest и лимиты.
 - [Архитектура, форматы и лимиты](reference/architecture.md): карта владельцев кода
   и текущие возможности и ограничения.
 - [Формат tree-depth-v1 и исходный эксперимент 014](testing/014-snapshot-tree.md): tree-depth-v1,

@@ -328,7 +328,9 @@ node --test --import tsx __tests__/search-bounded.test.ts
 | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `snapshot`     | Reuse a fresh completed metadata inventory or join a matching queued/running job for one guarded directory; otherwise start a background scan.                            |
 | `bundle`       | Submit a background capture of one explicit bounded set of relative file paths under one guarded directory; no globbing or recursive directory expansion.                 |
-| `job_status`   | Poll bounded progress, counters, error samples, optional fatal error, expiry, and artifact IDs for a snapshot or bundle job.                                              |
+| `hash_files`   | Read exact selected files on the server and return SHA-256 results and optional metadata precondition outcomes.                                                           |
+| `hash_tree`    | Hash covered files and all directories in a live tree and report consistency and coverage.                                                                                |
+| `job_status`   | Poll bounded progress, counters, error samples, optional fatal error, expiry, and artifact IDs for a background job.                                                      |
 | `cancel_job`   | Cancel queued/running work and discard incomplete artifacts; source files are not changed.                                                                                |
 | `get_artifact` | Return one immutable manifest or independent ZIP part as an MCP embedded resource plus resource link; current source policy and delivery limits are checked on each call. |
 
@@ -350,7 +352,7 @@ for every client, while closing one client does not stop it. Sharing is limited 
 one server process and its scratch directory; independent processes and machines
 do not share workers or results. `bundle` still requires `idempotencyKey`.
 
-New snapshot and bundle manifests include `provenance: { host, root }`, where
+New snapshot, bundle and hash manifests include `provenance: { host, root }`, where
 `root` has the `rootDetails` entry shape and its absolute `path` is the actual
 guarded job source, including a selected subdirectory. Metadata is captured
 before traversal/capture and persisted in `job.json`. Reuse, repeated fetch and
@@ -368,10 +370,20 @@ bounded code/message and, when known and safe, path, native error code and
 operation. Cancellation and interruption use their existing state and
 `stopReason`; a timeout failure reports `fatalError.code: "TIMEOUT"`.
 
+#### Content hashes
+
+Both hash tools require an `idempotencyKey` and return a background job ID.
+Poll `job_status`, then fetch the JSON manifest and JSONL parts with
+`get_artifact`. `hash_files` accepts exact relative paths with optional expected
+size and UTC last-write time. `hash_tree` uses format `filemcp-tree-sha256-v1`
+and reports hashes for files and directories. Check `complete`, `coverage`,
+`scope_fingerprint` and the change-check results before comparing trees.
+See the [hash formats, access policy and examples](docs/reference/content-hashing.md).
+
 #### Snapshot formats
 
-The canonical `snapshot` tool creates `tree-depth-v1` by default (19 tools,
-13 with `--read-only`). Set `FS_SNAPSHOT_FORMAT=stable` to select the previous
+The canonical `snapshot` tool creates `tree-depth-v1` by default (21 tools,
+15 with `--read-only`). Set `FS_SNAPSHOT_FORMAT=stable` to select the previous
 file-only CSV and `filesystem-mcp.snapshot-manifest` schema, version 1; its columns
 remain `RootId,RelativePath,Name,Extension,Length,LastWriteTime`. Only `tree` and
 `stable` are accepted; other values stop startup. Portable kits use
@@ -618,23 +630,31 @@ Flags take precedence when both are set.
 | `FS_SNAPSHOT_MAX_RAW_PART_BYTES`      | Maximum raw CSV bytes per part including header/newlines (default 47185920 = 45 MiB).                                                                                                                       |
 | `FS_SNAPSHOT_TREE_MAX_RAW_PART_BYTES` | Optional raw CSV part cap for tree-format snapshot only, including root/header/C/U bytes (65536–536870912); falls back to FS_SNAPSHOT_MAX_RAW_PART_BYTES. Shared ZIP/delivery ceilings still apply.         |
 | `FS_SNAPSHOT_MAX_ZIP_BYTES`           | Maximum closed ZIP bytes per part (default 8388608 = 8 MiB).                                                                                                                                                |
-| `FS_SNAPSHOT_MAX_DELIVERY_BYTES`      | Maximum raw artifact bytes buffered into one MCP embedded resource (default 8388608); `FS_MAX_FILE_SIZE` also applies.                                                                                      |
+| `FS_SNAPSHOT_MAX_DELIVERY_BYTES`      | Maximum raw artifact bytes buffered into one MCP embedded resource (default 8388608). Snapshot and bundle also use `FS_MAX_FILE_SIZE`; hashes use `FS_HASH_MAX_PART_BYTES`.                                 |
 | `FS_SNAPSHOT_MAX_JOB_RAW_BYTES`       | Maximum raw CSV bytes across a job (default 536870912 = 512 MiB).                                                                                                                                           |
 | `FS_SNAPSHOT_MAX_JOB_ARTIFACT_BYTES`  | Maximum ready artifact bytes across a job (default 536870912 = 512 MiB).                                                                                                                                    |
-| `FS_SNAPSHOT_MAX_PARTS`               | Maximum independent ZIP parts per job (default 128).                                                                                                                                                        |
+| `FS_SNAPSHOT_MAX_PARTS`               | Maximum ZIP or hash JSONL parts per job (default 128).                                                                                                                                                      |
 | `FS_SNAPSHOT_MAX_RUNNING_JOBS`        | Concurrent running jobs per endpoint/process (default 1).                                                                                                                                                   |
 | `FS_SNAPSHOT_MAX_QUEUED_JOBS`         | Queued jobs per endpoint/process (default 4).                                                                                                                                                               |
 | `FS_SNAPSHOT_MAX_JOB_MS`              | Job deadline in milliseconds (default 3600000 = 60 minutes).                                                                                                                                                |
 | `FS_SNAPSHOT_RESULT_TTL_MS`           | Ready-result TTL from completion (default 86400000 = 24 hours).                                                                                                                                             |
 | `FS_SNAPSHOT_SCRATCH_QUOTA_BYTES`     | Total managed scratch quota including spools, artifacts, and metadata (default 1073741824 = 1 GiB).                                                                                                         |
 | `FS_SNAPSHOT_MAX_CONCURRENT_READS`    | Concurrent buffered artifact fetches (default 2).                                                                                                                                                           |
-| `FS_SNAPSHOT_MAX_WALK_DEPTH`          | Maximum open directory depth during a walk (default 256); exceeding it fails the job rather than truncating silently.                                                                                       |
+| `FS_SNAPSHOT_MAX_WALK_DEPTH`          | Maximum open directory depth during a walk (default 256). Snapshot fails at this limit, and hash_tree marks the affected subtree partial.                                                                   |
 | `FS_SNAPSHOT_CLEANUP_INTERVAL_MS`     | Expiry cleanup interval (default 60000).                                                                                                                                                                    |
 | `FS_BUNDLE_MAX_FILES`                 | Maximum selected relative paths in one bundle (default 1000; absolute schema ceiling 10000).                                                                                                                |
 | `FS_BUNDLE_MAX_SELECTION_BYTES`       | Maximum UTF-8 JSON bytes for the normalized selected paths and optional preconditions (default 262144).                                                                                                     |
 | `FS_BUNDLE_MAX_FILE_BYTES`            | Bundle-specific raw cap per original (default 67108864 = 64 MiB); the effective source cap also includes `FS_BUNDLE_MAX_RAW_PART_BYTES` and `FS_MAX_FILE_SIZE`.                                             |
 | `FS_BUNDLE_MAX_RAW_PART_BYTES`        | Maximum summed raw original bytes assigned to one ZIP candidate (default 67108864 = 64 MiB); closed ZIP caps are still enforced independently.                                                              |
 | `FS_BUNDLE_MAX_JOB_RAW_BYTES`         | Maximum captured raw original bytes across one bundle (default 536870912 = 512 MiB).                                                                                                                        |
+| `FS_HASH_MAX_FILES`                   | Maximum explicit file selections (default 1000, schema ceiling 10000).                                                                                                                                      |
+| `FS_HASH_MAX_INPUT_BYTES`             | Maximum UTF-8 bytes of the normalized job request (default 262144).                                                                                                                                         |
+| `FS_HASH_MAX_READ_BYTES`              | Maximum source bytes read in one hash job (default 1099511627776, 1 TiB).                                                                                                                                   |
+| `FS_HASH_MAX_WORK_MS`                 | Bounded source observation and tree check (default 3300000 ms, also capped at 80% of the shared hard job timeout).                                                                                          |
+| `FS_HASH_MAX_ENTRIES`                 | Maximum tree child entries observed before marking the job partial (default 5000000).                                                                                                                       |
+| `FS_HASH_MAX_SPOOL_BYTES`             | Maximum scratch budget for the tree SQLite spool (default 402653184, 384 MiB).                                                                                                                              |
+| `FS_HASH_MAX_PART_BYTES`              | Maximum raw JSONL part or manifest bytes (default 4194304, 4 MiB), also capped by `FS_SNAPSHOT_MAX_DELIVERY_BYTES`.                                                                                         |
+| `FS_HASH_MAX_READERS`                 | Concurrent hash jobs per process or endpoint manager (default 1), within `FS_SNAPSHOT_MAX_RUNNING_JOBS`.                                                                                                    |
 | `FS_BUNDLE_MAX_MANIFEST_BYTES`        | Maximum external bundle manifest bytes (default 4194304 = 4 MiB); delivery and `FS_MAX_FILE_SIZE` caps also apply.                                                                                          |
 | `NO_COLOR`                            | Any value disables ANSI color output.                                                                                                                                                                       |
 | `FS_REQUEST_STATE_KEY`                | HMAC key sealing `input_required` requestState across retry rounds. Optional (random per boot if unset); set it, at >=32 bytes UTF-8, to keep in-flight rounds alive across a restart.                      |

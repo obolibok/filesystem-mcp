@@ -600,7 +600,8 @@ test(
     let version: string;
     try {
       const names = (await first.client.listTools()).tools.map((tool) => tool.name);
-      assert.equal(names.length, 17);
+      assert.equal(names.length, 19);
+      assert(names.includes('hash_files') && names.includes('hash_tree'));
       assert(
         names.includes('index_root') &&
           names.includes('search_index') &&

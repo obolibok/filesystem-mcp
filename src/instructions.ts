@@ -12,6 +12,8 @@ import {
   FIND_FILES,
   GET_ARTIFACT,
   GET_FILE,
+  HASH_FILES,
+  HASH_TREE,
   JOB_STATUS,
   LIST,
   LIST_ROOTS,
@@ -33,7 +35,18 @@ function buildToolsOverview(readOnly: boolean): string {
     ['Navigate', [LIST_ROOTS.name, LIST.name, FIND_FILES.name]],
     ['Inspect', [STAT.name, SEARCH_TEXT.name]],
     ['Read', [READ.name, GET_FILE.name]],
-    ['Jobs', [SNAPSHOT.name, BUNDLE.name, JOB_STATUS.name, CANCEL_JOB.name, GET_ARTIFACT.name]],
+    [
+      'Jobs',
+      [
+        SNAPSHOT.name,
+        BUNDLE.name,
+        HASH_FILES.name,
+        HASH_TREE.name,
+        JOB_STATUS.name,
+        CANCEL_JOB.name,
+        GET_ARTIFACT.name,
+      ],
+    ],
   ];
 
   if (catalogEnabled)
@@ -68,7 +81,7 @@ export const INSTRUCTIONS_SUMMARY =
   (catalogEnabled
     ? `${catalogGuide} Use snapshot -> job_status -> get_artifact to export an inventory. Use forceRefresh for a fresh walk. `
     : 'Use snapshot -> job_status for recursive inventories and file totals, and get_artifact for the inventory files. ') +
-  'A known root needs no broad find_files before snapshot.';
+  'Use hash_files or hash_tree to compute SHA-256 from source bytes. A known root needs no broad find_files before snapshot.';
 
 export function buildSectionsRecord(readOnly: boolean): Record<string, string> {
   const maxFileMb = Math.floor(getMaxTextFileSize() / 1024 / 1024);
@@ -110,6 +123,7 @@ export function buildSectionsRecord(readOnly: boolean): Record<string, string> {
           ]
         : []),
       `${SNAPSHOT.name}: Creates or reuses a recursive CSV/ZIP metadata index, without copying original contents. Reads guarded sources and writes separate scratch under policy, quota and deadline limits. Reuses a matching completed, complete snapshot up to maxAgeMs (default one hour from walk start), joins matching queued/running work, or starts a job. maxAgeMs=0 forbids completed reuse but still joins running work. Poll ${JOB_STATUS.name} for summary counters; fetch manifest/ZIP parts with ${GET_ARTIFACT.name} only when the index is needed. forceRefresh starts a new scan; use an optional idempotencyKey for safe retries, especially with forceRefresh. A forced retry without a key starts another scan. Reuse does not extend artifact TTL (default 24 hours after completion). Shared cancellation affects all observers; closing a request does not cancel the job. Source/.gitignore changes are not detected automatically; choose maxAgeMs for the requested freshness, and forceRefresh only when a new walk is required.`,
+      `Use ${HASH_FILES.name} for an explicit bounded selection with optional expected size and UTC last-write time. Use ${HASH_TREE.name} for files and all subdirectories in a live tree. Supply an idempotencyKey and poll ${JOB_STATUS.name}, then use ${GET_ARTIFACT.name} for the manifest and JSONL parts. Check complete, coverage, scope_fingerprint and consistency before comparing trees. Use a new key for a new observation.`,
       `${JOB_STATUS.name}: queued/running counters are provisional progress. completed means the producer finished successfully, but may have complete=false; failed/cancelled/interrupted are not successful inventories. Check complete, stopReason, errors/fatalError, metadataPersistence and resultExpired before reporting a result. For a completed snapshot, complete=true means the walk finished within its selected scope and exclusions, not coverage of every physical file on a disk.`,
       'snapshot_counters: filesWritten counts file records written to CSV, not original bytes or guaranteed unique physical files. directoriesVisited counts opened directories including the root; entriesSeen counts enumerated entries without the root, not files. inaccessibleSkipped counts access failures including directory/iteration/ignore-rule failures; never add it to filesWritten as a file total.',
       'snapshot_scope: Report the requested root, flags/exclusions and startedAt/finishedAt observation interval. Hidden/ignored, symlink, sensitive and scratch policies affect coverage. The manifest records scope/policy details when needed. A snapshot is not atomic; reused results describe their earlier interval, not the source now.',

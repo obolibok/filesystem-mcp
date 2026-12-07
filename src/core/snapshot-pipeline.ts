@@ -60,7 +60,7 @@ export interface SnapshotWalkOptions {
   readonly layout?: 'tree-depth-v1';
 }
 
-interface IgnoreRule {
+export interface IgnoreRule {
   readonly base: string;
   matcher: Ignore;
   testsSinceRefresh: number;
@@ -148,7 +148,7 @@ function relativeToRule(rule: IgnoreRule, relativePath: string): string | undefi
   return relativePath.startsWith(prefix) ? relativePath.slice(prefix.length) : undefined;
 }
 
-function ignoredByRules(
+export function ignoredByRules(
   relativePath: string,
   isDirectory: boolean,
   rules: readonly IgnoreRule[],
@@ -173,7 +173,7 @@ function ignoredByRules(
   return ignored;
 }
 
-function isDefaultIgnored(entry: Dirent): boolean {
+export function isDefaultIgnored(entry: Pick<Dirent, 'name' | 'isDirectory'>): boolean {
   return entry.isDirectory()
     ? DEFAULT_IGNORED_DIRECTORIES.has(entry.name)
     : DEFAULT_IGNORED_FILES.has(entry.name);

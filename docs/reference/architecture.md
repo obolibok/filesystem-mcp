@@ -128,7 +128,7 @@ snapshot/jobs и undo/history не перерабатываются. См. [019]
 | Текстовый поиск и сравнение | `search_text`, `diff`                                            |
 | Изменение                   | `create`, `edit`, `move`, `delete`, `patch`, `replace_text`      |
 
-19 tools; `--read-only` публикует тринадцать, включая durable jobs, и исключает
+21 tool; `--read-only` публикует пятнадцать, включая durable jobs, и исключает
 последние шесть source-mutating tools. `snapshot`, `bundle` и `cancel_job` меняют
 служебное состояние и поэтому честно имеют `readOnlyHint: false`, но не изменяют источники. Источник
 inventory — [tools/index.ts](../../src/tools/index.ts). Есть stdio, Streamable HTTP,
@@ -334,7 +334,7 @@ blob SDK-клиентом само по себе не доказывает ма�
 
 Канонический `snapshot` создаёт tree-depth-v1. Runtime `FS_SNAPSHOT_FORMAT` и
 portable `snapshotFormat` принимают только tree (default) или stable; неверные
-значения останавливают запуск. В обоих режимах 19/13 tools, отдельного
+значения останавливают запуск. В обоих режимах 21/15 tools, отдельного
 snapshot_tree в discovery нет. Обычные inventory instructions ведут в snapshot.
 Portable очищает inherited FS_*; старый boolean experimentalSnapshotTree
 валидируется для совместимости, но не выбирает формат. Для прежнего CSV нужно
@@ -406,7 +406,7 @@ SHA/CRC и независимый readback, A/B и ограничения: [014]
 Перед изменением этого контракта изучить compatibility comments и tests, не
 добавлять schema механически. Изменения artifact/job ответов требуют проверки совместимости.
 
-Snapshot и bundle имеют единый disk-backed lifecycle и не используют 60-секундные
+Snapshot, bundle и задания хеширования имеют единый disk-backed lifecycle и не используют 60-секундные
 ResourceStore/PageSnapshotStore. `snapshot` быстро выбирает подходящую job или создаёт
 новую; `idempotencyKey` необязателен. `bundle` по-прежнему требует ключ для отсортированного явного набора и optional
 `expected { size, lastWriteTime }`. `job_status` опрашивается отдельными вызовами, `cancel_job` отменяет
@@ -601,6 +601,18 @@ TTL артефактов относится к экспортам. Опубли�
 использует освобождённые страницы.
 Фоновый обход на старте проверяет текущий набор корней один раз. Каталог хранит
 метаданные файлов и папок.
+
+### Хеши содержимого
+
+`hash_files` читает явные селекторы через `GuardedFileSystem` и защищённые
+дескрипторы. `hash_tree` использует тот же reader. Ограниченная по памяти
+SQLite spool хранит байты имён для канонической сортировки и признаки
+исходного наблюдения для повторной проверки. Генератор выпускает JSONL
+снизу вверх после повторной проверки состава и метаданных. Артефакты
+`hash-part` и общий JSON manifest проходят обычное хранение, проверку
+доступа, TTL и доставку `ArtifactJobManager`. Отдельные `FS_HASH_*` настройки
+заданы в `core/hash-config.ts`. Формат дерева, область, консистентность и
+обработка частичных результатов описаны в [справке](content-hashing.md).
 
 ### Форматы snapshot
 

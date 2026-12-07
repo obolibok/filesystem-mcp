@@ -7,7 +7,7 @@
 
 1. Оставьте `"snapshotFormat": "tree"` или удалите это поле из config.json.
    Старое boolean `experimentalSnapshotTree` можно удалить: оно игнорируется.
-   Запустите Check.ps1: ожидаются LOCAL_MCP_PASS, snapshotFormat=tree и 13 tools,
+   Запустите Check.ps1: ожидаются LOCAL_MCP_PASS, snapshotFormat=tree и 15 tools,
    один snapshot, без snapshot_tree. Затем запустите комплект обычным способом.
 2. В чате вызовите snapshot для sample-source, дождитесь job_status=completed,
    complete=true. Запишите jobId и artifact IDs. Получите manifest и все ZIP parts.
@@ -19,7 +19,7 @@
    неполный каталог. C/U не считаются объектами. Сохраняйте точные имена, включая
    запятые, кавычки и CR/LF. Проверяйте complete и exclusions перед выводом о пустоте.
 4. Остановите комплект штатно. Задайте `"snapshotFormat": "stable"`, сохраните
-   прежний scratch и limits, запустите Check и сервер заново. По-прежнему 13 tools;
+   прежний scratch и limits, запустите Check и сервер заново. По-прежнему 15 tools;
    snapshot теперь выдаёт filesystem-mcp.snapshot-manifest, version=1, с прежними
    RootId,RelativePath,Name,Extension,Length,LastWriteTime. Для того же path новая
    stable job должна иметь иной ID. Не используйте tree idempotencyKey в stable.
