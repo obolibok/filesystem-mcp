@@ -47,7 +47,26 @@ export interface BundleCounters {
   errors: number;
 }
 
-export type JobCounters = SnapshotCounters | BundleCounters;
+export interface HashCounters {
+  entries_seen: number;
+  files_hashed: number;
+  files_reused: number;
+  directories_hashed: number;
+  bytes_read: number;
+  logical_bytes_processed: number;
+  excluded: number;
+  unstable: number;
+  errors: number;
+  rows_written: number;
+  parts: number;
+}
+
+export type JobCounters = SnapshotCounters | BundleCounters | HashCounters;
+
+export interface HashAuthorization {
+  readonly policyFingerprint: string;
+  readonly rootIdentity: { readonly dev: string; readonly ino: string };
+}
 
 export interface JobErrorSample {
   readonly code: string;
@@ -68,7 +87,7 @@ interface JobMetadataPersistence {
 
 export interface StoredArtifact {
   readonly artifactId: string;
-  readonly kind: 'manifest' | 'snapshot-part' | 'bundle-part';
+  readonly kind: 'manifest' | 'snapshot-part' | 'bundle-part' | 'hash-part';
   readonly name: string;
   readonly mimeType: string;
   readonly fileName: string;
@@ -101,7 +120,8 @@ export interface StoredJob<Counters extends JobCounters = SnapshotCounters> {
   provenance?: SourceProvenance;
   readonly input: Record<string, unknown>;
   /** Paths whose current policy access is required to inspect or fetch this job. */
-  readonly authorizationPaths?: readonly string[];
+  authorizationPaths?: readonly string[];
+  readonly hashAuthorization?: HashAuthorization;
   state: JobState;
   phase: string;
   readonly createdAt: string;

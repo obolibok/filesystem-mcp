@@ -137,7 +137,7 @@ it('job_status keeps visible JSON, exact snapshot counters and completeness for 
     await writeFile(join(root, '.env'), 'SYNTHETIC=fixture');
     await mkdir(join(root, 'empty'));
     const { tools } = await pair.client.listTools();
-    assert.equal(tools.length, 13);
+    assert.equal(tools.length, 15);
     for (const name of ['snapshot', 'bundle', 'cancel_job']) {
       assert.equal(tools.find((t) => t.name === name)?.annotations?.readOnlyHint, false);
     }

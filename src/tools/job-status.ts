@@ -6,10 +6,10 @@ export const JOB_STATUS = defineTool({
   name: 'job_status',
   title: 'Get Job Status',
   description:
-    'Get snapshot/bundle progress, counters, errors, expiry and artifact IDs. queued/running counters are provisional; ' +
+    'Get snapshot/bundle/hash progress, counters, errors, expiry and artifact IDs. queued/running counters are provisional; ' +
     'completed may have complete=false and does not mean full-disk coverage. ' +
     'Snapshot filesWritten counts indexed file records, not original bytes; never add inaccessibleSkipped as files. ' +
-    'Report scope/exclusions and observation time; reuse is not current source state. get_artifact delivers index/originals.',
+    'Report scope/exclusions and observation time; reuse is not current source state. get_artifact delivers inventories, originals or hash metadata.',
   input: JobIdInputSchema,
   output: JobStatusOutputSchema,
   annotations: {

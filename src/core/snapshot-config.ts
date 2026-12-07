@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 
 import * as z from 'zod/v4';
 
+import { getHashConfig, type HashConfig } from './hash-config.js';
 import { normalizePath } from './path-utils.js';
 import { parseTrueEnvFlag } from './primitives.js';
 import { getMaxTextFileSize, MIB, parseEnvInt } from './util.js';
@@ -22,6 +23,7 @@ export function getSnapshotFormat(): SnapshotFormat {
 
 export interface SnapshotConfig {
   readonly snapshotFormat: SnapshotFormat;
+  readonly hash: HashConfig;
   readonly catalogEnabled?: boolean;
   readonly catalogIndexOnStartup: boolean;
   readonly catalogRootAliases?: ReadonlyMap<string, string>;
@@ -77,6 +79,7 @@ export function getSnapshotConfig(): SnapshotConfig {
   );
   return {
     snapshotFormat: getSnapshotFormat(),
+    hash: getHashConfig(),
     catalogEnabled,
     catalogIndexOnStartup: parseTrueEnvFlag(
       process.env['FS_CATALOG_INDEX_ON_STARTUP'] ?? '1',

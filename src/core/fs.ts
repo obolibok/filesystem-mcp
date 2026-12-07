@@ -21,6 +21,13 @@ import { withAbort } from './concurrency.js';
 import { ErrorCode, formatUnknownErrorMessage, FsError, isFsError, isNodeError } from './errors.js';
 import { APPEND_FLAGS, CREATE_FLAGS, openGuardedFile, removeCreatedFile } from './guarded-open.js';
 import {
+  inspectWindowsHashPaths,
+  openHashDirectory,
+  openHashOriginal,
+  resolveHashRoot,
+  statHashPath,
+} from './hash-source.js';
+import {
   classifyTextSample,
   detectMimeFromContent,
   isKnownBinaryExtension,
@@ -529,6 +536,26 @@ export class GuardedFileSystem {
       // to be valid ASCII.
       isBinary: isKnownBinaryExtension(validPath) || textClassification.kind !== 'text',
     };
+  }
+
+  resolveHashRoot(path: string, signal?: AbortSignal) {
+    return resolveHashRoot(this.pathGuard, path, signal);
+  }
+
+  inspectWindowsHashPaths(root: string, paths: readonly string[], signal: AbortSignal) {
+    return inspectWindowsHashPaths(this.pathGuard, root, paths, signal);
+  }
+
+  statHashPath(root: string, path: string, signal?: AbortSignal) {
+    return statHashPath(this.pathGuard, root, path, signal);
+  }
+
+  openHashOriginal(root: string, path: string, signal: AbortSignal) {
+    return openHashOriginal(this.pathGuard, root, path, signal);
+  }
+
+  openHashDirectory(root: string, path: string, signal: AbortSignal) {
+    return openHashDirectory(this.pathGuard, root, path, signal);
   }
 
   async open(filePath: string): Promise<FileHandle> {

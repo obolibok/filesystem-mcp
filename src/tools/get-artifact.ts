@@ -16,7 +16,7 @@ const GetArtifactOutputSchema = z.strictObject({
   artifactId: z.string(),
   jobId: z.string(),
   name: z.string(),
-  kind: z.enum(['manifest', 'snapshot-part', 'bundle-part']),
+  kind: z.enum(['manifest', 'snapshot-part', 'bundle-part', 'hash-part']),
   size: NonNegInt,
   encodedSize: NonNegInt,
   sha256: Sha256Hex,
@@ -29,7 +29,7 @@ export const GET_ARTIFACT = defineTool({
   name: 'get_artifact',
   title: 'Get Job Artifact',
   description:
-    'Return one immutable ready snapshot or bundle manifest/ZIP part by opaque artifact ID as a standard MCP embedded resource plus matching resource link. Current source access and delivery limits are rechecked on every call.',
+    'Return one immutable ready manifest, ZIP part, or hash JSONL part by opaque artifact ID as a standard MCP embedded resource plus matching resource link. Current source access and delivery limits are rechecked on every call.',
   input: GetArtifactInputSchema,
   output: GetArtifactOutputSchema,
   annotations: {

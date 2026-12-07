@@ -61,14 +61,22 @@ try {
   const tools = await request('tools/list', {});
   const names = tools.tools.map((tool) => tool.name);
   assert.equal(names.includes('snapshot_tree'), false);
-  assert.equal(names.length, config.catalogEnabled ? 17 : 13);
+  assert.equal(names.length, config.catalogEnabled ? 19 : 15);
   for (const name of ['index_root', 'search_index', 'query_index', 'export_index'])
     assert.equal(names.includes(name), config.catalogEnabled);
   assert.match(
     tools.tools.find((tool) => tool.name === 'snapshot').description,
     config.snapshotFormat === 'tree' ? /tree-depth-v1 manifest/ : /stable manifest/,
   );
-  for (const name of ['list_roots', 'snapshot', 'bundle', 'get_artifact', 'get_file'])
+  for (const name of [
+    'list_roots',
+    'snapshot',
+    'bundle',
+    'hash_files',
+    'hash_tree',
+    'get_artifact',
+    'get_file',
+  ])
     assert(names.includes(name), 'Missing tool: ' + name);
   for (const name of ['create', 'edit', 'delete', 'move', 'copy', 'patch', 'replace_text'])
     assert(!names.includes(name), 'Unexpected write tool: ' + name);

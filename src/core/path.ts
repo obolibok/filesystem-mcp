@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import { lstat, readlink, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { withAbort } from './concurrency.js';
 import { cli } from './config.js';
@@ -267,6 +267,10 @@ export class PathGuard {
       .digest('hex');
   }
 
+  sensitivePolicyFingerprint(): string {
+    return createHash('sha256').update(this.sensitive.policyIdentity).digest('hex');
+  }
+
   isSensitive(filePath: string): boolean {
     return this.sensitive.isSensitive(filePath);
   }
@@ -325,7 +329,7 @@ export class PathGuard {
     if (!isSamePath(root, requested) && !isPathInsideDirectory(root, requested)) {
       throw new FsError(
         ErrorCode.ACCESS_DENIED,
-        'Selected path escapes its bundle source root',
+        'Selected path escapes its source root',
         requestedPath,
       );
     }
@@ -333,7 +337,7 @@ export class PathGuard {
     const suffix = relative(root, requested);
     if (!suffix) return;
     let current = root;
-    for (const segment of suffix.split(/[\\/]/u)) {
+    for (const segment of suffix.split(sep)) {
       if (!segment) continue;
       signal?.throwIfAborted();
       current = join(current, segment);
@@ -348,7 +352,7 @@ export class PathGuard {
       if (component.isSymbolicLink()) {
         throw new FsError(
           ErrorCode.ACCESS_DENIED,
-          'Bundle selectors must not contain symlink or junction aliases',
+          'Selected paths must not contain symlink or junction aliases',
           requestedPath,
         );
       }

@@ -35,7 +35,7 @@ Set-Location 'C:\SWB-MCP'
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Check.ps1
 ```
 
-Ожидается LOCAL_MCP_PASS и 13 read-only tools, включая snapshot, bundle,
+Ожидается LOCAL_MCP_PASS и 15 read-only tools, включая snapshot, bundle, hash_files, hash_tree,
 job_status, cancel_job, get_artifact и get_file. По умолчанию открыт только
 маленький sample-source. Проверка не соединяется с OpenAI и использует отдельный
 временный scratch, не изменяя сохранённые jobs рабочего сервера.
@@ -134,6 +134,17 @@ records с числовой глубиной. Depth 0 — дети root. D/F —
 части задаёт предков; U помечает неполный каталог. C/U не дополнительные объекты.
 Имена точные: запятые, кавычки и CR/LF требуют CSV parser, а не split по строкам.
 Пустота означает отсутствие выданных детей в выбранной области; проверьте complete.
+
+Для SHA-256 используйте `hash_files` с точными путями или `hash_tree` для
+всех вложенных файлов и каталогов. Задайте новый `idempotencyKey` для нового
+наблюдения, дождитесь результата через `job_status` и получите manifest
+и JSONL через `get_artifact`. Оригиналы остаются на сервере.
+
+В `config.json` параметры `limits.FS_HASH_*` задают лимиты входа, байтов
+чтения, времени, spool и JSONL. По умолчанию работает один hash reader
+на процесс. Общие лимиты для числа частей, размера артефактов и квоты
+scratch действуют одновременно. При повышении `FS_HASH_MAX_READERS`
+учитывайте `FS_SNAPSHOT_MAX_RUNNING_JOBS` и общий том источников.
 
 В `limits` предусмотрен отдельный optional ключ для сырой части дерева:
 
@@ -414,7 +425,7 @@ JSON не допускает комментариев, единиц "GB" или 
 Неизвестные/неверные значения launcher отвергает до запуска.
 
 Несмотря на имя, `limits.FS_SNAPSHOT_RESULT_TTL_MS` задаёт общий срок хранения
-артефактов snapshot и bundle, включая все manifest и ZIP-части. Раздельных TTL по
+артефактов snapshot, bundle и hash jobs, включая manifest, ZIP и JSONL-части. Раздельных TTL по
 типу job или размеру выгрузки нет; максимум — 30 суток. После изменения config
 нужен restart. Готовая job показывает точный срок в `resultExpiresAt`.
 

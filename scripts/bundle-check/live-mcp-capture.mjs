@@ -165,7 +165,11 @@ async function main() {
   try {
     await client.connect(transport);
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 13);
+    assert(
+      !tools.tools.some((tool) =>
+        ['create', 'delete', 'edit', 'move', 'patch', 'replace_text'].includes(tool.name),
+      ),
+    );
     assert(tools.tools.some((tool) => tool.name === 'bundle'));
     const idempotencyKey = `bundle-live-local-${options.caseName}-${Date.now().toString(36)}`;
     const submitStarted = performance.now();

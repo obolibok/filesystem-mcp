@@ -39,6 +39,20 @@ const BundleCountersSchema = z.strictObject({
   errors: NonNegInt,
 });
 
+const HashCountersSchema = z.strictObject({
+  entries_seen: NonNegInt,
+  files_hashed: NonNegInt,
+  files_reused: NonNegInt,
+  directories_hashed: NonNegInt,
+  bytes_read: NonNegInt,
+  logical_bytes_processed: NonNegInt,
+  excluded: NonNegInt,
+  unstable: NonNegInt,
+  errors: NonNegInt,
+  rows_written: NonNegInt,
+  parts: NonNegInt,
+});
+
 const ErrorSampleSchema = z.strictObject({
   code: z.string(),
   path: z.string().optional(),
@@ -57,7 +71,7 @@ const MetadataPersistenceSchema = z.strictObject({
 
 const ArtifactSummarySchema = z.strictObject({
   artifactId: z.string(),
-  kind: z.enum(['manifest', 'snapshot-part', 'bundle-part']),
+  kind: z.enum(['manifest', 'snapshot-part', 'bundle-part', 'hash-part']),
   name: z.string(),
   size: NonNegInt,
   sha256: Sha256Hex,
@@ -81,7 +95,7 @@ export const JobStatusOutputSchema = z.strictObject({
   stopReason: z.string().optional(),
   fatalError: FatalErrorSchema.optional(),
   metadataPersistence: MetadataPersistenceSchema.optional(),
-  counters: z.union([SnapshotCountersSchema, BundleCountersSchema]),
+  counters: z.union([SnapshotCountersSchema, BundleCountersSchema, HashCountersSchema]),
   errors: z.array(ErrorSampleSchema),
   manifestArtifactId: z.string().optional(),
   artifacts: z.array(ArtifactSummarySchema),
@@ -124,5 +138,5 @@ export function jobStatusValue(job: StoredJob<JobCounters>): JobStatusValue {
 }
 
 export const JobIdInputSchema = z.strictObject({
-  jobId: z.uuid().describe('Opaque job ID returned by snapshot or bundle; pass unchanged.'),
+  jobId: z.uuid().describe('Opaque job ID returned by a background tool; pass unchanged.'),
 });

@@ -18,7 +18,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { FileCatalog } from './catalog.js';
 import { ErrorCode, formatUnknownErrorMessage, FsError, isNodeError } from './errors.js';
 import { GuardedFileSystem } from './fs.js';
+import { resolveHashRoot, sameHashIdentity, statHashPath } from './hash-source.js';
 import type {
+  HashAuthorization,
   JobCounters,
   JobErrorSample,
   JobFatalError,
@@ -42,7 +44,7 @@ const METADATA_RETRY_WINDOW_MS = 2_500;
 const TERMINAL_RECOVERY_WINDOW_MS = 2_500;
 const MAX_KEY_BINDINGS_PER_JOB = 1024;
 const OWNED_ARTIFACT_FILE_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:json|zip)$/u;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:json|zip|jsonl)$/u;
 
 export interface SubmitJobInput<Counters extends JobCounters = SnapshotCounters> {
   readonly kind: string;
@@ -60,6 +62,7 @@ export interface SubmitJobInput<Counters extends JobCounters = SnapshotCounters>
   readonly sourceRootId: string;
   readonly input: Record<string, unknown>;
   readonly authorizationPaths?: readonly string[];
+  readonly hashAuthorization?: HashAuthorization;
   /** Re-check current policy before returning metadata for an idempotent reuse. */
   readonly reuseGuard?: PathGuard;
   readonly counters?: Counters;
@@ -378,6 +381,7 @@ export class ArtifactJobManager {
   #cleanupTimer?: NodeJS.Timeout;
   #usedBytes = 0;
   #running = 0;
+  #runningHashJobs = 0;
   #closed = false;
   #readSlots = 0;
   readonly #readWaiters: (() => void)[] = [];
@@ -612,8 +616,9 @@ export class ArtifactJobManager {
       ? this.#idempotency.get(input.idempotencyKey)
       : undefined;
     if (priorBinding) {
-      const prior = this.#jobs.get(priorBinding.jobId)?.job;
-      if (prior) {
+      const runtime = this.#jobs.get(priorBinding.jobId);
+      if (runtime) {
+        const prior = runtime.job;
         const matches = priorBinding.requestFingerprint
           ? priorBinding.requestFingerprint === input.automaticReuse?.requestFingerprint
           : prior.fingerprint === input.fingerprint &&
@@ -632,6 +637,7 @@ export class ArtifactJobManager {
           throw new FsError(ErrorCode.ACCESS_DENIED, 'Snapshot reuse policy has changed');
         }
         if (input.reuseGuard) await this.#authorize(prior, input.reuseGuard);
+        if (prior.hashAuthorization) await this.#expireIfNeeded(runtime);
         return { job: prior as StoredJob<Counters>, reused: true, reason: 'idempotent_replay' };
       }
     }
@@ -692,10 +698,11 @@ export class ArtifactJobManager {
       sourceRootId: input.sourceRootId,
       input: input.input,
       ...(input.authorizationPaths ? { authorizationPaths: [...input.authorizationPaths] } : {}),
+      ...(input.hashAuthorization ? { hashAuthorization: input.hashAuthorization } : {}),
       state: 'queued',
       phase: 'queued',
       createdAt: now,
-      complete: true,
+      complete: input.hashAuthorization === undefined,
       counters: (input.counters ?? emptySnapshotCounters()) as Counters,
       errors: [],
       artifacts: [],
@@ -835,10 +842,13 @@ export class ArtifactJobManager {
     if (this.#closed) return;
     while (this.#running < this.config.maxRunningJobs) {
       const runtime = [...this.#jobs.values()].find(
-        (candidate) => candidate.job.state === 'queued',
+        (candidate) =>
+          candidate.job.state === 'queued' &&
+          (!candidate.job.hashAuthorization || this.#runningHashJobs < this.config.hash.maxReaders),
       );
       if (!runtime?.run) return;
       this.#running += 1;
+      if (runtime.job.hashAuthorization) this.#runningHashJobs += 1;
       runtime.worker = this.#run(runtime)
         .catch((error: unknown) => {
           Logger.error(
@@ -847,6 +857,7 @@ export class ArtifactJobManager {
         })
         .finally(() => {
           this.#running -= 1;
+          if (runtime.job.hashAuthorization) this.#runningHashJobs -= 1;
           this.#pump();
         });
     }
@@ -960,7 +971,10 @@ export class ArtifactJobManager {
       if (!artifact || runtime.job.state !== 'completed') {
         throw new FsError(ErrorCode.NOT_FOUND, 'Artifact is not available');
       }
-      const deliveryLimit = Math.min(this.config.maxDeliveryBytes, getMaxTextFileSize());
+      const deliveryLimit = Math.min(
+        this.config.maxDeliveryBytes,
+        runtime.job.hashAuthorization ? this.config.hash.maxPartBytes : getMaxTextFileSize(),
+      );
       if (artifact.size > deliveryLimit) {
         throw new FsError(
           ErrorCode.TOO_LARGE,
@@ -1018,7 +1032,12 @@ export class ArtifactJobManager {
       throw new FsError(ErrorCode.TOO_LARGE, 'Job artifact-byte limit exceeded');
     }
     const artifactId = randomUUID();
-    const extension = artifactInput.kind === 'manifest' ? 'json' : 'zip';
+    const extension =
+      artifactInput.kind === 'manifest'
+        ? 'json'
+        : artifactInput.kind === 'hash-part'
+          ? 'jsonl'
+          : 'zip';
     const fileName = `${artifactId}.${extension}`;
     const finalPath = join(this.jobDirectory(runtime.job.jobId), fileName);
     await this.#beforeArtifactRename?.(runtime.job);
@@ -1336,6 +1355,27 @@ export class ArtifactJobManager {
   }
 
   async #authorize(job: StoredJob<JobCounters>, guard: PathGuard): Promise<void> {
+    if (job.hashAuthorization) {
+      const current = await resolveHashRoot(guard, job.sourceRoot);
+      if (
+        !isSamePath(current.path, job.sourceRoot) ||
+        !sameHashIdentity(current.identity, job.hashAuthorization.rootIdentity) ||
+        job.hashAuthorization.policyFingerprint !== (await guard.snapshotPolicyFingerprint())
+      ) {
+        throw new FsError(ErrorCode.ACCESS_DENIED, 'Hash observation access has changed');
+      }
+      for (const path of job.authorizationPaths ?? []) {
+        guard.assertPathAllowed(path);
+        await guard.assertNoSymlinkComponents(job.sourceRoot, path);
+        try {
+          await statHashPath(guard, job.sourceRoot, path);
+        } catch (error) {
+          if (!isNodeError(error) || error.code !== 'ENOENT') throw error;
+          // A disappeared path is still covered by the same access policy.
+        }
+      }
+      return;
+    }
     await guard.validateExistingDirectory(job.sourceRoot);
     if (
       job.policyFingerprint &&
